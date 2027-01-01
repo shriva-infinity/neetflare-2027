@@ -1,0 +1,21 @@
+{
+  "name": "NEETFLARE 2027",
+  "short_name": "NEETFLARE",
+  "description": "Plan smarter. Revise better. Crack NEET 2027. Complete NEET UG 2027 study planner, adaptive revision engine, mock tests, and AI mentor.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFF7ED",
+  "theme_color": "#171717",
+  "lang": "en-IN",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

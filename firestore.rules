@@ -1,0 +1,138 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/adminUsers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/adminUsers/$(request.auth.uid)).data.active == true;
+    }
+
+    // Student Profile: users/{uid}
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      // First-login profile creation: strictly enforce non-subscribed initial state
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.subscriptionStatus == 'not_subscribed'
+        && request.resource.data.subscriptionActivatedAt == null
+        && request.resource.data.subscriptionExpiresAt == null
+        && !('role' in request.resource.data)
+        && !('isAdmin' in request.resource.data);
+
+      // Profile updates by student: cannot tamper with uid, email, subscription, or admin fields
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.subscriptionStatus == resource.data.subscriptionStatus
+        && request.resource.data.subscriptionActivatedAt == resource.data.subscriptionActivatedAt
+        && request.resource.data.subscriptionExpiresAt == resource.data.subscriptionExpiresAt
+        && !('role' in request.resource.data)
+        && !('isAdmin' in request.resource.data);
+
+      // Students cannot delete their own profile directly
+      allow delete: if false;
+
+      // Student-owned study subcollections (strict UID isolation)
+      match /tasks/{taskId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /goals/{goalId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /revisionItems/{revisionId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /topicProgress/{topicId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /testAttempts/{attemptId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      // AI Usage: student can read their own quota, ONLY server backend (Admin SDK) can write
+      match /aiUsage/{usageId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow write: if false;
+      }
+
+      // Manual Payment Requests: student can submit a pending request & view history,
+      // but NEVER approve, reject, modify, or delete it.
+      match /paymentRequests/{paymentId} {
+        allow read: if isOwner(uid) || isAdmin();
+        allow create: if isOwner(uid)
+          && request.resource.data.uid == uid
+          && request.resource.data.status == 'pending'
+          && request.resource.data.amountINR == 499
+          && request.resource.data.verifiedBy == null
+          && request.resource.data.verifiedAt == null;
+        allow update, delete: if false;
+      }
+    }
+
+    // Collection-group read rule for Admin Payment Verification Queue
+    match /{path=**}/paymentRequests/{paymentId} {
+      allow read: if isAdmin();
+    }
+
+    // Global Syllabus Collections (Read-only for authenticated students; admin writes only)
+    match /subjects/{subjectId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /chapters/{chapterId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /topics/{topicId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Global Question Bank (Read-only for signed-in students; never writable by students)
+    match /questionBank/{questionId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Admin Users Registry (Never writable from client; students cannot enumerate or modify)
+    match /adminUsers/{uid} {
+      allow read: if isOwner(uid);
+      allow write: if false;
+    }
+
+    // System Settings (e.g., examProfile, paymentInstructions, aiLimits)
+    // Public read for non-sensitive exam profile & payment info; writes strictly restricted to admin
+    match /systemSettings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Audit Logs (Admin read-only; written strictly by protected backend Worker)
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+  }
+}
