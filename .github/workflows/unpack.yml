@@ -1,0 +1,25 @@
+name: Unpack NEETFLARE 2027
+on:
+  push:
+    paths:
+      - ".github/workflows/unpack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack NEETFLARE 2027 into repository root
+        run: |
+          unzip -o neetflare-2027-stage10-final.zip -d /tmp/nf_extract
+          cp -r /tmp/nf_extract/neetflare-2027/. .
+          rm -f neetflare-2027-stage10-final.zip .github/workflows/unpack.yml
+          git config user.name "NEETFLARE Setup"
+          git config user.email "setup@neetflare.in"
+          git add -A
+          git commit -m "Initialize complete NEETFLARE 2027 project"
+          git push
