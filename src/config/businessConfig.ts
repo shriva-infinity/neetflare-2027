@@ -3,9 +3,9 @@ export const BUSINESS_CONFIG = {
   productName: "NEETFLARE 2027",
   tagline: "Plan smarter. Revise better. Crack NEET 2027.",
   subscription: {
-    priceINR: 499,
+    priceINR: 599,
     currencySymbol: "₹",
-    formattedPrice: "₹499",
+    formattedPrice: "₹599",
     durationMonths: 6,
     durationLabel: "6 calendar months from manual activation",
     paymentMethod: "Manual UPI / Bank Transfer",
