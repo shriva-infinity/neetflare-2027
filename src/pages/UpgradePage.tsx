@@ -281,7 +281,7 @@ export function UpgradePage() {
                   <input
                     type="text"
                     readOnly
-                    value=₹299
+                    value="₹299"
                     className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-bold text-neutral-600"
                   />
                 </div>
