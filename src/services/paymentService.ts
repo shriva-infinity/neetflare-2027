@@ -1,6 +1,5 @@
 import type { User } from "firebase/auth";
 import {
-  addDoc,
   collection,
   collectionGroup,
   doc,
@@ -25,7 +24,7 @@ export const DEFAULT_PAYMENT_INSTRUCTIONS: PaymentInstructionsConfig = {
   bankDetails: "Configure optional bank transfer details in Admin Settings",
   supportEmail: "support@neetflare.in",
   notes:
-    "Pay ₹299 via UPI or bank transfer and submit your exact 12-digit UTR / transaction reference below. Your account is activated for 6 calendar months only after independent administrator verification.",
+    "Pay ₹299 via UPI and submit your exact 12-digit UTR / transaction reference below for instant 6-month activation. All UTRs are audited against bank records; invalid or fake references result in account block.",
 };
 
 export function subscribeToPaymentInstructions(
@@ -70,6 +69,7 @@ export function subscribeToMyPaymentRequests(
 }
 
 export async function submitManualPaymentRequest(params: {
+  firebaseUser: User;
   uid: string;
   registeredEmail: string;
   studentName: string;
@@ -77,29 +77,34 @@ export async function submitManualPaymentRequest(params: {
   paymentDateIST: string;
   screenshotUrl: string | null;
 }): Promise<void> {
-  if (!db) throw new Error("Firestore is not configured.");
-
-  const refCode = params.transactionReference.trim();
-  if (refCode.length < 6) {
-    throw new Error("Please enter a valid UPI / bank transaction reference (at least 6 characters).");
+  if (!isAiBackendConfigured) {
+    throw new Error("Activation server (VITE_API_BASE_URL) is not configured.");
   }
 
-  const payload: Omit<PaymentRequest, "id"> = {
-    uid: params.uid,
-    studentName: params.studentName.trim(),
-    registeredEmail: params.registeredEmail,
-    transactionReference: refCode,
-    amountINR: 299,
-    paymentDateIST: params.paymentDateIST,
-    screenshotUrl: params.screenshotUrl?.trim() || null,
-    status: "pending",
-    rejectionReason: null,
-    verifiedBy: null,
-    verifiedAt: null,
-    createdAt: new Date().toISOString(),
-  };
+  const refCode = params.transactionReference.trim();
+  if (refCode.replace(/[^a-zA-Z0-9]/g, "").length < 10) {
+    throw new Error("Please enter a valid UPI UTR / bank transaction reference (at least 10 characters).");
+  }
 
-  await addDoc(collection(db, "users", params.uid, "paymentRequests"), payload);
+  const idToken = await params.firebaseUser.getIdToken();
+  const res = await fetch(`${API_BASE_URL}/api/payments/submit-and-activate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({
+      studentName: params.studentName.trim(),
+      transactionReference: refCode,
+      paymentDateIST: params.paymentDateIST,
+      screenshotUrl: params.screenshotUrl?.trim() || null,
+    }),
+  });
+
+  const data = (await res.json()) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new Error(String(data.error || "Could not activate subscription. Please check your UTR."));
+  }
 }
 
 // ===================== ADMIN SERVICES =====================
