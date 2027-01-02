@@ -59,7 +59,7 @@ export function AdminDashboardPage() {
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
-  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("pending");
+  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("all");
   const [paymentSearch, setPaymentSearch] = useState("");
   const [studentSearch, setStudentSearch] = useState("");
 
@@ -212,7 +212,7 @@ export function AdminDashboardPage() {
       setRevokeReason("");
       setActionNotice({
         type: "success",
-        text: `Revoked Premium access for ${student.name} (${student.email}). Account is now back on Free Demo.`,
+        text: `Revoked Premium & blocked instant re-activation for ${student.name} (${student.email}).`,
       });
     } catch (err) {
       setActionNotice({

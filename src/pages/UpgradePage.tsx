@@ -86,6 +86,7 @@ export function UpgradePage() {
     setSubmitting(true);
     try {
       await submitManualPaymentRequest({
+        firebaseUser,
         uid: firebaseUser.uid,
         registeredEmail: profile.email,
         studentName,
@@ -236,11 +237,12 @@ export function UpgradePage() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">
-              Step 2 — Submit Payment Reference for Verification
+              Step 2 — Submit UTR for Instant Activation
             </CardTitle>
             <CardDescription>
-              Submitting this form creates a pending request; it never activates an account
-              automatically.
+              Enter your exact 12-digit UPI UTR / transaction reference for instant 6-month
+              activation. All UTRs are audited against bank records; invalid or fake references
+              result in account block.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -328,7 +330,7 @@ export function UpgradePage() {
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <p className="text-[11px] text-neutral-500 flex items-center gap-1.5">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#F97316]" />
-                  Verified manually by administrator against bank/UPI statement.
+                  Instant activation · All UTRs audited against bank/UPI records.
                 </p>
                 <Button type="submit" variant="flame" disabled={submitting || hasPendingRequest}>
                   {submitting ? (
