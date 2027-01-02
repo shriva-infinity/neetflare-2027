@@ -51,7 +51,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#171717] flex flex-col">
+    <div className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-[#FAFAFA] text-[#171717] flex flex-col">
       <ExamStatusBanner />
 
       <div className="flex flex-1 min-h-0">
@@ -180,7 +180,7 @@ export function AppShell() {
           </header>
 
           {/* Page Content */}
-          <main className="flex-1 p-4 pb-24 sm:p-6 lg:p-8 lg:pb-10 max-w-6xl w-full mx-auto">
+          <main className="flex-1 min-w-0 w-full max-w-6xl mx-auto p-3.5 pb-24 sm:p-6 lg:p-8 lg:pb-10 overflow-x-clip">
             <Outlet />
           </main>
         </div>
@@ -277,7 +277,7 @@ export function AppShell() {
 
       {/* Mobile & Tablet Bottom Navigation Bar */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-30 border-t border-neutral-200 bg-white/95 backdrop-blur-md lg:hidden"
+        className="fixed bottom-0 left-0 right-0 w-full max-w-[100vw] z-30 border-t border-neutral-200 bg-white/95 backdrop-blur-md lg:hidden"
         aria-label="Mobile Navigation"
       >
         <div className="grid grid-cols-5 h-16 max-w-lg mx-auto">
