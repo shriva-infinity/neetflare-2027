@@ -4,7 +4,7 @@ import {
   verifyFirebaseIdToken,
   type WorkerEnv,
 } from "./firebaseAuth";
-import { handleAdminRequest } from "./adminRoutes";
+import { addSixCalendarMonths, handleAdminRequest } from "./adminRoutes";
 
 type MentorMode = "SOLVE" | "TEACH" | "PRACTICE" | "ANALYSE";
 type NeetSubject = "physics" | "chemistry" | "botany" | "zoology";
@@ -115,6 +115,219 @@ export default {
 
     if (url.pathname === "/api/health") {
       return jsonResponse({ status: "ok", service: "neetflare-2027-api" }, 200, env);
+    }
+
+    // Instant UTR Payment Submission & Auto-Activation (/api/payments/submit-and-activate)
+    if (url.pathname === "/api/payments/submit-and-activate" && request.method === "POST") {
+      try {
+        const authHeader = request.headers.get("Authorization") || "";
+        const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+        if (!idToken) {
+          return jsonResponse({ error: "Missing Authorization Bearer token." }, 401, env);
+        }
+
+        const verified = await verifyFirebaseIdToken(idToken, env.FIREBASE_PROJECT_ID);
+
+        if (!checkBurstRateLimit(verified.uid)) {
+          return jsonResponse(
+            { error: "Too many requests. Please wait a minute and try again." },
+            429,
+            env
+          );
+        }
+
+        const body = (await request.json()) as {
+          studentName?: string;
+          transactionReference?: string;
+          paymentDateIST?: string;
+          screenshotUrl?: string | null;
+        };
+
+        const rawRef = (body.transactionReference || "").trim();
+        const normalizedRef = rawRef.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        if (normalizedRef.length < 10 || normalizedRef.length > 32) {
+          return jsonResponse(
+            { error: "Please enter a valid UPI UTR / bank transaction reference (10 to 32 alphanumeric characters)." },
+            400,
+            env
+          );
+        }
+
+        // Reject obvious dummy/repeated UTR patterns
+        const dummySet = new Set([
+          "0000000000", "000000000000", "1111111111", "111111111111",
+          "1234567890", "123456789012", "9876543210", "987654321098",
+          "9999999999", "999999999999", "TEST123456", "TEST12345678",
+        ]);
+        if (dummySet.has(normalizedRef) || /^([A-Z0-9])+$/.test(normalizedRef)) {
+          return jsonResponse(
+            { error: "Invalid UTR / Transaction Reference. Please enter the exact UTR from your UPI app." },
+            400,
+            env
+          );
+        }
+
+        const accessToken = await getFirestoreAdminAccessToken(env);
+
+        // Check if student account is blocked from auto-activation due to prior fraud/revocation
+        const userFields = await getFirestoreDoc(
+          env.FIREBASE_PROJECT_ID,
+          accessToken,
+          `users/${verified.uid}`
+        );
+        if (userFields?.paymentBlocked?.booleanValue === true) {
+          return jsonResponse(
+            {
+              error:
+                "Your account is blocked from instant activation due to a prior payment discrepancy. Please contact support.",
+            },
+            403,
+            env
+          );
+        }
+
+        // Prevent duplicate UTR reuse across accounts
+        const existingUtr = await getFirestoreDoc(
+          env.FIREBASE_PROJECT_ID,
+          accessToken,
+          `usedUtrRefs/${normalizedRef}`
+        );
+        if (existingUtr) {
+          return jsonResponse(
+            {
+              error:
+                "This UTR / Transaction Reference has already been submitted. Please enter your own unique UPI UTR.",
+            },
+            409,
+            env
+          );
+        }
+
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const expiresAtIso = addSixCalendarMonths(now).toISOString();
+        const paymentId = `pay_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const studentName = (body.studentName || userFields?.name?.stringValue || "Student").trim().slice(0, 120);
+        const paymentDateIST = (body.paymentDateIST || nowIso.slice(0, 10)).trim().slice(0, 20);
+        const screenshotUrl = (body.screenshotUrl || "").trim().slice(0, 500) || null;
+
+        // 1. Lock the UTR so it cannot be reused
+        const lockRes = await fetch(
+          firestoreDocUrl(env.FIREBASE_PROJECT_ID, `usedUtrRefs/${normalizedRef}`),
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              fields: {
+                normalizedRef: { stringValue: normalizedRef },
+                rawRef: { stringValue: rawRef },
+                uid: { stringValue: verified.uid },
+                email: { stringValue: verified.email },
+                paymentId: { stringValue: paymentId },
+                createdAt: { stringValue: nowIso },
+              },
+            }),
+          }
+        );
+        if (!lockRes.ok) {
+          throw new Error("Could not record UTR reference.");
+        }
+
+        // 2. Create approved payment request record for admin audit
+        const payRes = await fetch(
+          firestoreDocUrl(env.FIREBASE_PROJECT_ID, `users/${verified.uid}/paymentRequests/${paymentId}`),
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              fields: {
+                uid: { stringValue: verified.uid },
+                studentName: { stringValue: studentName },
+                registeredEmail: { stringValue: verified.email },
+                transactionReference: { stringValue: rawRef },
+                amountINR: { integerValue: "299" },
+                paymentDateIST: { stringValue: paymentDateIST },
+                screenshotUrl: screenshotUrl ? { stringValue: screenshotUrl } : { nullValue: null },
+                status: { stringValue: "approved" },
+                rejectionReason: { nullValue: null },
+                verifiedBy: { stringValue: "auto_utr_instant" },
+                verifiedAt: { stringValue: nowIso },
+                createdAt: { stringValue: nowIso },
+              },
+            }),
+          }
+        );
+        if (!payRes.ok) {
+          throw new Error("Could not save payment record.");
+        }
+
+        // 3. Immediately activate 6-month Premium subscription on student profile
+        const userPatchUrl = `${firestoreDocUrl(
+          env.FIREBASE_PROJECT_ID,
+          `users/${verified.uid}`
+        )}?updateMask.fieldPaths=subscriptionStatus&updateMask.fieldPaths=subscriptionActivatedAt&updateMask.fieldPaths=subscriptionExpiresAt&updateMask.fieldPaths=updatedAt`;
+        const userRes = await fetch(userPatchUrl, {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            fields: {
+              subscriptionStatus: { stringValue: "active" },
+              subscriptionActivatedAt: { stringValue: nowIso },
+              subscriptionExpiresAt: { stringValue: expiresAtIso },
+              updatedAt: { stringValue: nowIso },
+            },
+          }),
+        });
+        if (!userRes.ok) {
+          throw new Error("Could not activate subscription.");
+        }
+
+        // 4. Write Audit Log entry
+        const logId = `audit_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        await fetch(
+          firestoreDocUrl(env.FIREBASE_PROJECT_ID, `auditLogs/${logId}`),
+          {
+            method: "PATCH",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              fields: {
+                action: { stringValue: "AUTO_APPROVE_PAYMENT" },
+                adminEmail: { stringValue: "auto_utr_instant" },
+                targetUid: { stringValue: verified.uid },
+                paymentId: { stringValue: paymentId },
+                transactionReference: { stringValue: rawRef },
+                createdAt: { stringValue: nowIso },
+              },
+            }),
+          }
+        );
+
+        return jsonResponse(
+          {
+            activated: true,
+            paymentId,
+            subscriptionActivatedAt: nowIso,
+            subscriptionExpiresAt: expiresAtIso,
+          },
+          200,
+          env
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Could not process payment activation.";
+        return jsonResponse({ error: msg }, 400, env);
+      }
     }
 
     // Protected Admin Endpoints (/api/admin/*)

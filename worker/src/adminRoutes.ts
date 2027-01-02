@@ -279,6 +279,55 @@ export async function handleAdminRequest(
       return jsonResponse({ rejected: true, paymentId: body.paymentId }, 200, env);
     }
 
+    // 2B. REVOKE ACTIVE SUBSCRIPTION (DOWNGRADE TO FREE DEMO)
+    if (url.pathname === "/api/admin/students/revoke" && request.method === "POST") {
+      const body = (await request.json()) as {
+        studentUid?: string;
+        reason?: string;
+      };
+      const studentUid = (body.studentUid || "").trim();
+      const reason = (body.reason || "Revoked by administrator").trim().slice(0, 400);
+      if (!studentUid) {
+        return jsonResponse({ error: "studentUid is required." }, 400, env);
+      }
+      if (studentUid === verified.uid) {
+        return jsonResponse({ error: "You cannot revoke your own admin account." }, 400, env);
+      }
+
+      const nowIso = new Date().toISOString();
+      await patchFirestoreDoc(
+        env.FIREBASE_PROJECT_ID,
+        accessToken,
+        `users/${studentUid}`,
+        {
+          subscriptionStatus: { stringValue: "free" },
+          subscriptionActivatedAt: { nullValue: null },
+          subscriptionExpiresAt: { nullValue: null },
+          paymentBlocked: { booleanValue: true },
+          paymentBlockedReason: { stringValue: reason },
+          updatedAt: { stringValue: nowIso },
+        },
+        [
+          "subscriptionStatus",
+          "subscriptionActivatedAt",
+          "subscriptionExpiresAt",
+          "paymentBlocked",
+          "paymentBlockedReason",
+          "updatedAt",
+        ]
+      );
+
+      await writeAuditLog(env.FIREBASE_PROJECT_ID, accessToken, {
+        action: "REVOKE_SUBSCRIPTION",
+        adminUid: verified.uid,
+        adminEmail: verified.email,
+        targetUid: studentUid,
+        reason,
+      });
+
+      return jsonResponse({ revoked: true, studentUid, revokedAt: nowIso }, 200, env);
+    }
+
     // 3. UPDATE SYSTEM SETTINGS (Payment Instructions / Exam Profile / AI Limits)
     if (url.pathname === "/api/admin/settings/update" && request.method === "POST") {
       const body = (await request.json()) as {
