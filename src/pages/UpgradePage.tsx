@@ -1,9 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
   Crown,
   Loader2,
   QrCode,
@@ -48,7 +46,6 @@ export function UpgradePage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedNotice, setSubmittedNotice] = useState(false);
-  const [copiedUpi, setCopiedUpi] = useState(false);
 
   useEffect(() => {
     if (profile?.name && !studentName) setStudentName(profile.name);
@@ -73,24 +70,13 @@ export function UpgradePage() {
   const upiUri = hasValidUpiId
     ? `upi://pay?pa=${encodeURIComponent(cleanUpiId)}&pn=${encodeURIComponent(
         instructions.payeeName.trim() || "NEETFLARE 2027"
-      )}&am=499&cu=INR&tn=${encodeURIComponent("NEETFLARE 2027 6-Month Premium")}`
+      )}&am=599&cu=INR&tn=${encodeURIComponent("NEETFLARE 2027 6-Month Premium")}`
     : "";
   const qrImageUrl = upiUri
     ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(
         upiUri
       )}`
     : "";
-
-  async function handleCopyUpi() {
-    if (!hasValidUpiId) return;
-    try {
-      await navigator.clipboard.writeText(cleanUpiId);
-      setCopiedUpi(true);
-      setTimeout(() => setCopiedUpi(false), 2000);
-    } catch {
-      // Clipboard API unavailable
-    }
-  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -121,7 +107,7 @@ export function UpgradePage() {
     <div className="space-y-6 max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Badge variant="flame">₹499 · 6 Calendar Months</Badge>
+          <Badge variant="flame">₹599 · 6 Calendar Months</Badge>
           <h1 className="mt-2 font-display text-2xl font-extrabold text-[#171717] sm:text-3xl">
             Upgrade to NEETFLARE 2027 Premium
           </h1>
@@ -163,14 +149,14 @@ export function UpgradePage() {
         </Card>
       )}
 
-      {/* Step 1: Payment Instructions + Auto-Generated ₹499 UPI QR Code */}
+      {/* Step 1: Payment Instructions + Auto-Generated ₹599 UPI QR Code */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Crown className="h-4 w-4 text-[#F97316]" />
             Step 1 — Complete Manual Payment ({BUSINESS_CONFIG.subscription.formattedPrice})
           </CardTitle>
-          <CardDescription>{instructions.notes}</CardDescription>
+          <CardDescription>{instructions.notes.replace(/₹\s*499/g, BUSINESS_CONFIG.subscription.formattedPrice)}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-[220px_1fr] items-start">
@@ -180,7 +166,7 @@ export function UpgradePage() {
                 <>
                   <img
                     src={qrImageUrl}
-                    alt={`Scan to pay ₹499 to ${instructions.payeeName}`}
+                    alt={`Scan to pay ₹599 to ${instructions.payeeName}`}
                     width={184}
                     height={184}
                     className="h-44 w-44 rounded-xl border border-neutral-100"
@@ -189,52 +175,27 @@ export function UpgradePage() {
                     <QrCode className="h-3.5 w-3.5 text-[#F97316]" />
                     Scan with any UPI App
                   </p>
-                  <p className="text-[11px] text-neutral-500">₹499 pre-filled</p>
+                  <p className="text-[11px] text-neutral-500">₹599 pre-filled</p>
                 </>
               ) : (
                 <div className="flex h-44 w-44 flex-col items-center justify-center rounded-xl border border-dashed border-neutral-300 bg-[#FAFAFA] px-3 text-center">
                   <QrCode className="h-8 w-8 text-neutral-400" />
                   <p className="mt-2 text-[11px] text-neutral-500">
-                    UPI QR appears automatically once Admin configures a valid UPI ID.
+                    Payment QR code will appear once configured by the administrator.
                   </p>
                 </div>
               )}
             </div>
 
-            {/* UPI & Bank Details */}
+            {/* Payment Summary (UPI ID kept hidden; QR code handles payment directly) */}
             <div className="grid gap-3 sm:grid-cols-2 text-xs">
-              <div className="rounded-xl bg-[#FAFAFA] border border-neutral-200/80 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-neutral-500">UPI ID</p>
-                  {hasValidUpiId && (
-                    <button
-                      type="button"
-                      onClick={() => void handleCopyUpi()}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#F97316] hover:underline"
-                    >
-                      {copiedUpi ? (
-                        <>
-                          <Check className="h-3 w-3" />
-                          Copied
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          Copy
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-                <p className="mt-1 font-mono text-sm font-bold text-[#171717] break-all">
-                  {instructions.upiId}
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-[#FAFAFA] border border-neutral-200/80 p-3.5">
-                <p className="text-neutral-500">Payee Name &amp; Amount</p>
+              <div className="rounded-xl bg-[#FAFAFA] border border-neutral-200/80 p-3.5 sm:col-span-2">
+                <p className="text-neutral-500">Payee Name &amp; Fixed Amount</p>
                 <p className="mt-1 text-sm font-bold text-[#171717]">
-                  {instructions.payeeName} · {BUSINESS_CONFIG.subscription.formattedPrice}
+                  {instructions.payeeName} · {BUSINESS_CONFIG.subscription.formattedPrice} (6 Calendar Months)
+                </p>
+                <p className="mt-1 text-[11px] text-neutral-500">
+                  Scan the QR code with GPay, PhonePe, Paytm, or any UPI app — the exact ₹599 amount is pre-filled automatically.
                 </p>
               </div>
 
@@ -250,7 +211,7 @@ export function UpgradePage() {
                     className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#171717] px-4 py-2.5 text-xs font-semibold text-white hover:bg-neutral-800 transition-colors"
                   >
                     <Smartphone className="h-4 w-4 text-[#FBBF24]" />
-                    Open UPI App to Pay ₹499
+                    Open UPI App to Pay ₹599
                   </a>
                 </div>
               )}
@@ -320,7 +281,7 @@ export function UpgradePage() {
                   <input
                     type="text"
                     readOnly
-                    value="₹499"
+                    value="₹599"
                     className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-bold text-neutral-600"
                   />
                 </div>

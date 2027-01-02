@@ -233,7 +233,7 @@ export function AdminDashboardPage() {
             NEETFLARE 2027 Operations & Manual Payment Verification
           </h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Verify ₹499 bank/UPI credits independently, activate 6-month subscriptions, and
+            Verify ₹599 bank/UPI credits independently, activate 6-month subscriptions, and
             manage official NEET UG 2027 settings.
           </p>
         </div>
@@ -323,7 +323,7 @@ export function AdminDashboardPage() {
         <div className="space-y-4">
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 leading-relaxed">
             <strong>Manual Verification Policy:</strong> Never approve a subscription solely
-            because a screenshot link was provided. Always confirm the ₹499 credit and UTR
+            because a screenshot link was provided. Always confirm the ₹599 credit and UTR
             number directly inside your own bank or UPI app before clicking{" "}
             <strong>Approve &amp; Activate</strong>.
           </div>
@@ -577,7 +577,7 @@ export function AdminDashboardPage() {
           {/* Payment Instructions Settings */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Manual ₹499 Payment Instructions</CardTitle>
+              <CardTitle className="text-base">Manual ₹599 Payment Instructions</CardTitle>
               <CardDescription>
                 Displayed live to students on the Upgrade to Premium page.
               </CardDescription>
@@ -776,7 +776,7 @@ export function AdminDashboardPage() {
               <CardHeader>
                 <CardTitle className="text-base">AI Mentor Monthly Quotas</CardTitle>
                 <CardDescription>
-                  Server-enforced per-student monthly allowances on active ₹499 subscriptions.
+                  Server-enforced per-student monthly allowances on active ₹599 subscriptions.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
