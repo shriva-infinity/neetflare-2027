@@ -70,7 +70,7 @@ export function UpgradePage() {
   const upiUri = hasValidUpiId
     ? `upi://pay?pa=${encodeURIComponent(cleanUpiId)}&pn=${encodeURIComponent(
         instructions.payeeName.trim() || "NEETFLARE 2027"
-      )}&am=599&cu=INR&tn=${encodeURIComponent("NEETFLARE 2027 6-Month Premium")}`
+      )}&am=299&cu=INR&tn=${encodeURIComponent("NEETFLARE 2027 6-Month Premium")}`
     : "";
   const qrImageUrl = upiUri
     ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=${encodeURIComponent(
@@ -107,7 +107,7 @@ export function UpgradePage() {
     <div className="space-y-6 max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Badge variant="flame">₹599 · 6 Calendar Months</Badge>
+          <Badge variant="flame">₹299 · 6 Calendar Months</Badge>
           <h1 className="mt-2 font-display text-2xl font-extrabold text-[#171717] sm:text-3xl">
             Upgrade to NEETFLARE 2027 Premium
           </h1>
@@ -149,14 +149,14 @@ export function UpgradePage() {
         </Card>
       )}
 
-      {/* Step 1: Payment Instructions + Auto-Generated ₹599 UPI QR Code */}
+      {/* Step 1: Payment Instructions + Auto-Generated Live-Amount UPI QR Code */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Crown className="h-4 w-4 text-[#F97316]" />
-            Step 1 — Complete Manual Payment ({BUSINESS_CONFIG.subscription.formattedPrice})
+            Step 1 — Complete Manual Payment (₹299)
           </CardTitle>
-          <CardDescription>{instructions.notes.replace(/₹\s*499/g, BUSINESS_CONFIG.subscription.formattedPrice)}</CardDescription>
+          <CardDescription>{instructions.notes.replace(/₹\s*(499|599)/g, BUSINESS_CONFIG.subscription.formattedPrice)}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-[220px_1fr] items-start">
@@ -166,7 +166,7 @@ export function UpgradePage() {
                 <>
                   <img
                     src={qrImageUrl}
-                    alt={`Scan to pay ₹599 to ${instructions.payeeName}`}
+                    alt={`Scan to pay $₹299 to ${instructions.payeeName}`}
                     width={184}
                     height={184}
                     className="h-44 w-44 rounded-xl border border-neutral-100"
@@ -175,7 +175,7 @@ export function UpgradePage() {
                     <QrCode className="h-3.5 w-3.5 text-[#F97316]" />
                     Scan with any UPI App
                   </p>
-                  <p className="text-[11px] text-neutral-500">₹599 pre-filled</p>
+                  <p className="text-[11px] text-neutral-500">₹299 pre-filled</p>
                 </>
               ) : (
                 <div className="flex h-44 w-44 flex-col items-center justify-center rounded-xl border border-dashed border-neutral-300 bg-[#FAFAFA] px-3 text-center">
@@ -192,10 +192,10 @@ export function UpgradePage() {
               <div className="rounded-xl bg-[#FAFAFA] border border-neutral-200/80 p-3.5 sm:col-span-2">
                 <p className="text-neutral-500">Payee Name &amp; Fixed Amount</p>
                 <p className="mt-1 text-sm font-bold text-[#171717]">
-                  {instructions.payeeName} · {BUSINESS_CONFIG.subscription.formattedPrice} (6 Calendar Months)
+                  {instructions.payeeName} · ₹299 (6 Calendar Months)
                 </p>
                 <p className="mt-1 text-[11px] text-neutral-500">
-                  Scan the QR code with GPay, PhonePe, Paytm, or any UPI app — the exact ₹599 amount is pre-filled automatically.
+                  Scan the QR code with GPay, PhonePe, Paytm, or any UPI app — the exact ₹299 amount is pre-filled automatically.
                 </p>
               </div>
 
@@ -211,7 +211,7 @@ export function UpgradePage() {
                     className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#171717] px-4 py-2.5 text-xs font-semibold text-white hover:bg-neutral-800 transition-colors"
                   >
                     <Smartphone className="h-4 w-4 text-[#FBBF24]" />
-                    Open UPI App to Pay ₹599
+                    Open UPI App to Pay ₹299
                   </a>
                 </div>
               )}
@@ -281,7 +281,7 @@ export function UpgradePage() {
                   <input
                     type="text"
                     readOnly
-                    value="₹599"
+                    value=₹299
                     className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-bold text-neutral-600"
                   />
                 </div>

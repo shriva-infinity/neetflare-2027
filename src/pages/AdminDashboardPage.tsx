@@ -19,6 +19,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   adminApprovePayment,
   adminRejectPayment,
+  adminRevokeSubscription,
   adminUpdateSettings,
   DEFAULT_PAYMENT_INSTRUCTIONS,
   subscribeToAllPaymentRequestsAdmin,
@@ -65,6 +66,9 @@ export function AdminDashboardPage() {
   const [busyPaymentId, setBusyPaymentId] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [revokingUid, setRevokingUid] = useState<string | null>(null);
+  const [revokeReason, setRevokeReason] = useState("");
+  const [busyStudentUid, setBusyStudentUid] = useState<string | null>(null);
 
   const [actionNotice, setActionNotice] = useState<{
     type: "success" | "error";
@@ -198,6 +202,28 @@ export function AdminDashboardPage() {
     }
   }
 
+  async function handleRevokeStudent(student: StudentProfile) {
+    if (!firebaseUser) return;
+    setBusyStudentUid(student.uid);
+    setActionNotice(null);
+    try {
+      await adminRevokeSubscription(firebaseUser, student.uid, revokeReason);
+      setRevokingUid(null);
+      setRevokeReason("");
+      setActionNotice({
+        type: "success",
+        text: `Revoked Premium access for ${student.name} (${student.email}). Account is now back on Free Demo.`,
+      });
+    } catch (err) {
+      setActionNotice({
+        type: "error",
+        text: err instanceof Error ? err.message : "Could not revoke subscription.",
+      });
+    } finally {
+      setBusyStudentUid(null);
+    }
+  }
+
   async function handleSaveSetting(
     settingId: "paymentInstructions" | "examProfile" | "aiLimits",
     values: Record<string, string | number | boolean | null>
@@ -233,7 +259,7 @@ export function AdminDashboardPage() {
             NEETFLARE 2027 Operations & Manual Payment Verification
           </h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Verify ₹599 bank/UPI credits independently, activate 6-month subscriptions, and
+            Verify ₹299 bank/UPI credits independently, activate 6-month subscriptions, and
             manage official NEET UG 2027 settings.
           </p>
         </div>
@@ -323,7 +349,7 @@ export function AdminDashboardPage() {
         <div className="space-y-4">
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 leading-relaxed">
             <strong>Manual Verification Policy:</strong> Never approve a subscription solely
-            because a screenshot link was provided. Always confirm the ₹599 credit and UTR
+            because a screenshot link was provided. Always confirm the ₹299 credit and UTR
             number directly inside your own bank or UPI app before clicking{" "}
             <strong>Approve &amp; Activate</strong>.
           </div>
@@ -530,17 +556,49 @@ export function AdminDashboardPage() {
                     <th className="px-4 py-3 font-semibold">Activated (IST)</th>
                     <th className="px-4 py-3 font-semibold">Expires (IST)</th>
                     <th className="px-4 py-3 font-semibold">Target</th>
+                    <th className="px-4 py-3 font-semibold text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
                   {filteredStudents.map((s) => {
                     const eff = getEffectiveSubscriptionStatus(s);
                     const badge = getSubscriptionBadgeMeta(eff);
+                    const isRevoking = revokingUid === s.uid;
+                    const isBusy = busyStudentUid === s.uid;
                     return (
                       <tr key={s.uid} className="hover:bg-neutral-50/60">
                         <td className="px-4 py-3">
                           <p className="font-semibold text-[#171717]">{s.name}</p>
                           <p className="text-neutral-500">{s.email}</p>
+                          {isRevoking && (
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              <input
+                                type="text"
+                                value={revokeReason}
+                                onChange={(e) => setRevokeReason(e.target.value)}
+                                placeholder="Optional reason (e.g., refund / duplicate)"
+                                className="w-52 rounded-lg border border-red-200 bg-white px-2.5 py-1 text-[11px] focus:border-red-400 focus:outline-none"
+                              />
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleRevokeStudent(s)}
+                                className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                              >
+                                {isBusy ? "Revoking..." : "Confirm Revoke"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRevokingUid(null);
+                                  setRevokeReason("");
+                                }}
+                                className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-[11px] font-medium text-neutral-600 hover:bg-neutral-50"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <Badge variant={badge.tone}>{badge.label}</Badge>
@@ -554,12 +612,29 @@ export function AdminDashboardPage() {
                         <td className="px-4 py-3 text-neutral-600">
                           {s.targetScore}/720
                         </td>
+                        <td className="px-4 py-3 text-right">
+                          {eff === "active" && s.uid !== firebaseUser?.uid ? (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => {
+                                setRevokingUid(isRevoking ? null : s.uid);
+                                setRevokeReason("");
+                              }}
+                              className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                            >
+                              Revoke
+                            </button>
+                          ) : (
+                            <span className="text-neutral-400">—</span>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}
                   {filteredStudents.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-neutral-500">
+                      <td colSpan={6} className="px-4 py-8 text-center text-neutral-500">
                         No students found.
                       </td>
                     </tr>
@@ -577,7 +652,7 @@ export function AdminDashboardPage() {
           {/* Payment Instructions Settings */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Manual ₹599 Payment Instructions</CardTitle>
+              <CardTitle className="text-base">Manual ₹299 Payment Instructions</CardTitle>
               <CardDescription>
                 Displayed live to students on the Upgrade to Premium page.
               </CardDescription>
@@ -776,7 +851,7 @@ export function AdminDashboardPage() {
               <CardHeader>
                 <CardTitle className="text-base">AI Mentor Monthly Quotas</CardTitle>
                 <CardDescription>
-                  Server-enforced per-student monthly allowances on active ₹599 subscriptions.
+                  Server-enforced per-student monthly allowances on active ₹299 subscriptions.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
