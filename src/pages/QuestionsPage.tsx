@@ -28,6 +28,7 @@ import {
   toggleQuestionBookmark,
   type StudentQuestionState,
 } from "@/services/questionBankService";
+import { QuestionExplanation } from "@/components/questions/QuestionExplanation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -455,29 +456,7 @@ export function QuestionsPage() {
                           )}
                         </div>
 
-                        <div>
-                          <p className="font-semibold text-[#171717]">Detailed Solution:</p>
-                          <p className="mt-1 text-neutral-700 leading-relaxed">
-                            {q.detailedSolution}
-                          </p>
-                        </div>
-
-                        <div className="border-t border-neutral-200/80 pt-3 space-y-1.5">
-                          <p className="font-semibold text-[#171717]">
-                            Why the other options are incorrect:
-                          </p>
-                          {([0, 1, 2, 3] as const)
-                            .filter((i) => i !== q.correctOptionIndex)
-                            .map((i) => (
-                              <p key={i} className="text-neutral-600 leading-relaxed">
-                                <strong className="text-[#171717]">
-                                  Option {OPTION_LETTERS[i]}:
-                                </strong>{" "}
-                                {q.incorrectOptionExplanations[i] ||
-                                  "Does not satisfy the underlying NCERT/NEET principle."}
-                              </p>
-                            ))}
-                        </div>
+                        <QuestionExplanation question={q} />
                       </div>
                     )}
                   </CardContent>

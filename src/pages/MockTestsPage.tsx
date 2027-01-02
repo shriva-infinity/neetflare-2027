@@ -26,6 +26,7 @@ import {
   type MockTestMode,
   type StoredTestAttempt,
 } from "@/services/mockTestService";
+import { QuestionExplanation } from "@/components/questions/QuestionExplanation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -636,18 +637,8 @@ export function MockTestsPage() {
                       <strong>Your Answer ({OPTION_LETTERS[chosen]}):</strong> {q.options[chosen]}
                     </p>
                   )}
-                  <p className="text-neutral-700 leading-relaxed">
-                    <strong>Solution:</strong> {q.detailedSolution}
-                  </p>
-                  <div className="rounded-xl bg-[#FAFAFA] p-3 border border-neutral-200/70 space-y-1">
-                    <p className="font-semibold text-[#171717]">Incorrect Options Explained:</p>
-                    {([0, 1, 2, 3] as const)
-                      .filter((i) => i !== q.correctOptionIndex)
-                      .map((i) => (
-                        <p key={i} className="text-neutral-600">
-                          <strong>{OPTION_LETTERS[i]}:</strong> {q.incorrectOptionExplanations[i]}
-                        </p>
-                      ))}
+                  <div className="rounded-xl bg-[#FAFAFA] p-3.5 border border-neutral-200/70">
+                    <QuestionExplanation question={q} />
                   </div>
                 </CardContent>
               </Card>
