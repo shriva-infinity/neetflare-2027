@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   BookOpen,
   CalendarDays,
   Crown,
+  Download,
   FileCheck2,
   Flame,
   LayoutDashboard,
@@ -24,6 +25,11 @@ import { BUSINESS_CONFIG } from "@/config/businessConfig";
 import { useAuth } from "@/contexts/AuthContext";
 import { getSubscriptionBadgeMeta } from "@/services/userService";
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+}
+
 const NAV_ITEMS = [
   { to: "/app", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/app/subjects", label: "Subjects", icon: BookOpen, end: false },
@@ -40,6 +46,57 @@ const MOBILE_BOTTOM_ITEMS = NAV_ITEMS.slice(0, 5);
 
 export function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    return (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      Boolean((window.navigator as { standalone?: boolean }).standalone)
+    );
+  });
+  const [installBannerDismissed, setInstallBannerDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("nf_install_banner_dismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+    };
+    const onAppInstalled = () => {
+      setIsInstalled(true);
+      setDeferredPrompt(null);
+    };
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onAppInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onAppInstalled);
+    };
+  }, []);
+
+  async function handleInstallApp() {
+    if (!deferredPrompt) return;
+    await deferredPrompt.prompt();
+    const choice = await deferredPrompt.userChoice;
+    if (choice.outcome === "accepted") {
+      setIsInstalled(true);
+    }
+    setDeferredPrompt(null);
+  }
+
+  function dismissInstallBanner() {
+    setInstallBannerDismissed(true);
+    try {
+      localStorage.setItem("nf_install_banner_dismissed", "1");
+    } catch {
+      // ignore storage restrictions
+    }
+  }
   const { profile, effectiveSubscriptionStatus, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
 
@@ -53,6 +110,36 @@ export function AppShell() {
   return (
     <div className="min-h-screen w-full max-w-[100vw] overflow-x-clip bg-[#FAFAFA] text-[#171717] flex flex-col">
       <ExamStatusBanner />
+
+      {!isInstalled && deferredPrompt && !installBannerDismissed && (
+        <div className="border-b border-neutral-200 bg-[#171717] px-3.5 py-2 text-white">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <Download className="h-4 w-4 shrink-0 text-[#FBBF24]" />
+              <span className="truncate">
+                Install <strong>NEETFLARE 2027</strong> as a full-screen app (no browser tabs)
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => void handleInstallApp()}
+                className="rounded-lg bg-[#F97316] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#EA580C]"
+              >
+                Install App
+              </button>
+              <button
+                type="button"
+                onClick={dismissInstallBanner}
+                aria-label="Dismiss install banner"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-neutral-400 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-1 min-h-0">
         {/* Desktop Sidebar */}
@@ -246,6 +333,20 @@ export function AppShell() {
                   <ShieldCheck className="h-4 w-4 text-[#F97316]" />
                   <span>Admin Dashboard</span>
                 </NavLink>
+              )}
+
+              {!isInstalled && deferredPrompt && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    void handleInstallApp();
+                  }}
+                  className="mt-2 flex w-full items-center gap-3 rounded-xl border border-[#F97316]/30 bg-[#FFF7ED] px-3.5 py-3 text-sm font-semibold text-[#C2410C]"
+                >
+                  <Download className="h-4 w-4 text-[#F97316]" />
+                  <span>Install NEETFLARE App</span>
+                </button>
               )}
 
               <NavLink
