@@ -3,9 +3,9 @@ export const BUSINESS_CONFIG = {
   productName: "NEETFLARE 2027",
   tagline: "Plan smarter. Revise better. Crack NEET 2027.",
   subscription: {
-    priceINR: 599,
+    priceINR: 299,
     currencySymbol: "₹",
-    formattedPrice: "₹599",
+    formattedPrice: "₹299",
     durationMonths: 6,
     durationLabel: "6 calendar months from manual activation",
     paymentMethod: "Manual UPI / Bank Transfer",
@@ -20,7 +20,7 @@ export const BUSINESS_CONFIG = {
 
 /**
  * ~10% Free Demo Access configuration for non-premium accounts.
- * Active ₹599 Premium subscribers and Admins bypass all demo limits automatically.
+ * Active Premium subscribers and Admins bypass all demo limits automatically.
  */
 export const FREE_DEMO_CHAPTER_IDS = new Set<string>([
   "phy-ch1",
