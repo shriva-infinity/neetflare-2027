@@ -145,7 +145,7 @@ export function AppShell() {
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-neutral-200/80 lg:bg-white">
           <div className="flex h-16 items-center px-5 border-b border-neutral-100">
-            <Link to="/" aria-label="NEETFLARE Home">
+            <Link to="/app" aria-label="NEETFLARE Dashboard">
               <NeetflareLogo />
             </Link>
           </div>
@@ -242,7 +242,7 @@ export function AppShell() {
                 <Menu className="h-5 w-5" />
               </button>
               <div className="lg:hidden">
-                <Link to="/">
+                <Link to="/app" aria-label="NEETFLARE Dashboard">
                   <NeetflareLogo compact />
                 </Link>
               </div>
