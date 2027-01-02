@@ -107,12 +107,20 @@ export function UpgradePage() {
     <div className="space-y-6 max-w-4xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <Badge variant="flame">₹299 · 6 Calendar Months</Badge>
+          <Badge variant="flame">
+            {effectiveSubscriptionStatus === "active"
+              ? "Premium Active · 6 Calendar Months"
+              : "₹299 · 6 Calendar Months"}
+          </Badge>
           <h1 className="mt-2 font-display text-2xl font-extrabold text-[#171717] sm:text-3xl">
-            Upgrade to NEETFLARE 2027 Premium
+            {effectiveSubscriptionStatus === "active"
+              ? "NEETFLARE 2027 Premium"
+              : "Upgrade to NEETFLARE 2027 Premium"}
           </h1>
           <p className="mt-1 text-sm text-neutral-600">
-            Manual UPI / bank transfer verified independently by the administrator.
+            {effectiveSubscriptionStatus === "active"
+              ? "Your full 6-month NEET 2027 access is active across all chapters, MCQs, and mock tests."
+              : "Manual UPI / bank transfer verified independently by the administrator."}
           </p>
         </div>
         <Badge variant={subMeta.tone}>{subMeta.label}</Badge>
@@ -150,6 +158,7 @@ export function UpgradePage() {
       )}
 
       {/* Step 1: Payment Instructions + Auto-Generated Live-Amount UPI QR Code */}
+      {effectiveSubscriptionStatus !== "active" && (
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
@@ -166,7 +175,7 @@ export function UpgradePage() {
                 <>
                   <img
                     src={qrImageUrl}
-                    alt={`Scan to pay $₹299 to ${instructions.payeeName}`}
+                    alt={`Scan to pay ₹299 to ${instructions.payeeName}`}
                     width={184}
                     height={184}
                     className="h-44 w-44 rounded-xl border border-neutral-100"
@@ -219,6 +228,8 @@ export function UpgradePage() {
           </div>
         </CardContent>
       </Card>
+
+      )}
 
       {/* Step 2: Submit Transaction Reference */}
       {effectiveSubscriptionStatus !== "active" && (
