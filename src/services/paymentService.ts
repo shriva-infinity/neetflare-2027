@@ -25,7 +25,7 @@ export const DEFAULT_PAYMENT_INSTRUCTIONS: PaymentInstructionsConfig = {
   bankDetails: "Configure optional bank transfer details in Admin Settings",
   supportEmail: "support@neetflare.in",
   notes:
-    "Pay ₹599 via UPI or bank transfer and submit your exact 12-digit UTR / transaction reference below. Your account is activated for 6 calendar months only after independent administrator verification.",
+    "Pay ₹299 via UPI or bank transfer and submit your exact 12-digit UTR / transaction reference below. Your account is activated for 6 calendar months only after independent administrator verification.",
 };
 
 export function subscribeToPaymentInstructions(
@@ -89,7 +89,7 @@ export async function submitManualPaymentRequest(params: {
     studentName: params.studentName.trim(),
     registeredEmail: params.registeredEmail,
     transactionReference: refCode,
-    amountINR: 599,
+    amountINR: 299,
     paymentDateIST: params.paymentDateIST,
     screenshotUrl: params.screenshotUrl?.trim() || null,
     status: "pending",
@@ -222,5 +222,16 @@ export async function adminUpdateSettings(
   return callProtectedAdminApi(firebaseUser, "/api/admin/settings/update", {
     settingId,
     values,
+  });
+}
+
+export async function adminRevokeSubscription(
+  firebaseUser: User,
+  studentUid: string,
+  reason?: string
+): Promise<Record<string, unknown>> {
+  return callProtectedAdminApi(firebaseUser, "/api/admin/students/revoke", {
+    studentUid,
+    reason: reason?.trim() || "Revoked by administrator",
   });
 }
