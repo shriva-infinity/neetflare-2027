@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Bookmark,
+  Crown,
+  Lock,
   CheckCircle2,
   Filter,
   Info,
@@ -12,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { DEFAULT_NEET_2027_PROFILE, type NeetSubjectId } from "@/config/examProfile";
+import { BUSINESS_CONFIG, FREE_DEMO_CHAPTER_IDS } from "@/config/businessConfig";
 import {
   VERIFIED_PYQ_TOPIC_MAPPINGS,
   type NeetQuestion,
@@ -45,7 +49,8 @@ const SOURCE_LABELS: Record<NeetQuestion["sourceType"], string> = {
 };
 
 export function QuestionsPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, effectiveSubscriptionStatus, isAdmin } = useAuth();
+  const hasFullAccess = isAdmin || effectiveSubscriptionStatus === "active";
   const [sectionTab, setSectionTab] = useState<"bank" | "pyq">("bank");
   const [questions, setQuestions] = useState<NeetQuestion[]>([]);
   const [states, setStates] = useState<Record<string, StudentQuestionState>>({});
@@ -74,18 +79,23 @@ export function QuestionsPage() {
     };
   }, [firebaseUser]);
 
+  const accessibleQuestions = useMemo(() => {
+    if (hasFullAccess) return questions;
+    return questions.filter((q) => FREE_DEMO_CHAPTER_IDS.has(q.chapterId));
+  }, [questions, hasFullAccess]);
+
   const availableChapters = useMemo(() => {
     const map = new Map<string, string>();
-    for (const q of questions) {
+    for (const q of accessibleQuestions) {
       if (subjectFilter === "all" || q.subjectId === subjectFilter) {
         map.set(q.chapterId, q.chapterTitle);
       }
     }
     return Array.from(map.entries());
-  }, [questions, subjectFilter]);
+  }, [accessibleQuestions, subjectFilter]);
 
   const filteredQuestions = useMemo(() => {
-    return questions.filter((q) => {
+    return accessibleQuestions.filter((q) => {
       if (subjectFilter !== "all" && q.subjectId !== subjectFilter) return false;
       if (chapterFilter !== "all" && q.chapterId !== chapterFilter) return false;
       if (difficultyFilter !== "all" && q.difficulty !== difficultyFilter) return false;
@@ -95,7 +105,7 @@ export function QuestionsPage() {
       return true;
     });
   }, [
-    questions,
+    accessibleQuestions,
     subjectFilter,
     chapterFilter,
     difficultyFilter,
@@ -106,10 +116,11 @@ export function QuestionsPage() {
 
   const filteredPyqMappings = useMemo(() => {
     return VERIFIED_PYQ_TOPIC_MAPPINGS.filter((m) => {
+      if (!hasFullAccess && !FREE_DEMO_CHAPTER_IDS.has(m.chapterId)) return false;
       if (subjectFilter !== "all" && m.subjectId !== subjectFilter) return false;
       return true;
     });
-  }, [subjectFilter]);
+  }, [subjectFilter, hasFullAccess]);
 
   const incorrectCount = useMemo(
     () => Object.values(states).filter((s) => s.isIncorrect).length,
@@ -167,7 +178,7 @@ export function QuestionsPage() {
             )}
           >
             <Library className="h-4 w-4" />
-            Question Bank ({questions.length})
+            Question Bank ({accessibleQuestions.length}{!hasFullAccess ? `/${questions.length}` : ''})
           </button>
           <button
             type="button"
@@ -180,10 +191,36 @@ export function QuestionsPage() {
             )}
           >
             <Layers className="h-4 w-4" />
-            PYQ Topic Mapping ({VERIFIED_PYQ_TOPIC_MAPPINGS.length})
+            PYQ Topic Mapping ({hasFullAccess ? VERIFIED_PYQ_TOPIC_MAPPINGS.length : `8/${VERIFIED_PYQ_TOPIC_MAPPINGS.length}`})
           </button>
         </div>
       </div>
+
+      {!hasFullAccess && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-orange-200 bg-[#FFF7ED] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-2.5 text-xs text-neutral-700">
+            <Lock className="h-4 w-4 shrink-0 text-[#F97316] mt-0.5" />
+            <div>
+              <p className="font-bold text-[#171717]">
+                Free Demo Access · {accessibleQuestions.length} of {questions.length} MCQs &amp; 8
+                of {VERIFIED_PYQ_TOPIC_MAPPINGS.length} PYQ Mappings Unlocked (~10%)
+              </p>
+              <p className="mt-0.5">
+                Upgrade for{" "}
+                <strong>{BUSINESS_CONFIG.subscription.formattedPrice} (6 months)</strong> to unlock
+                all 82 chapters, 820 NTA-pattern MCQs &amp; complete PYQ Topic Mapping.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/app/upgrade"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#171717] px-4 py-2 text-xs font-bold text-white hover:bg-neutral-800"
+          >
+            <Crown className="h-3.5 w-3.5 text-[#FBBF24]" />
+            Unlock All ({BUSINESS_CONFIG.subscription.formattedPrice})
+          </Link>
+        </div>
+      )}
 
       {/* Filter Bar */}
       <Card>

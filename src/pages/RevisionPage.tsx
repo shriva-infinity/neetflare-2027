@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   AlertTriangle,
   CalendarClock,
+  Crown,
   CheckCircle2,
   Flame,
   Info,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { DEFAULT_NEET_2027_PROFILE, type NeetSubjectId } from "@/config/examProfile";
+import { BUSINESS_CONFIG, FREE_DEMO_CHAPTER_IDS, FREE_DEMO_LIMITS } from "@/config/businessConfig";
 import { getAllSyllabusTopics } from "@/data/neetSyllabus";
 import { formatISTDateKeyReadable, getTodayISTKey } from "@/lib/dateIST";
 import {
@@ -43,7 +45,8 @@ import { cn } from "@/lib/utils";
 type RevisionTab = "attention" | "today" | "overdue" | "upcoming" | "weak" | "completed";
 
 export function RevisionPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, effectiveSubscriptionStatus, isAdmin } = useAuth();
+  const hasFullAccess = isAdmin || effectiveSubscriptionStatus === "active";
   const todayIST = getTodayISTKey();
   const allTopics = useMemo(() => getAllSyllabusTopics(), []);
 
@@ -63,8 +66,13 @@ export function RevisionPage() {
   }, [firebaseUser]);
 
   const subjectTopics = useMemo(
-    () => allTopics.filter((t) => t.subjectId === selectedSubject),
-    [allTopics, selectedSubject]
+    () =>
+      allTopics.filter(
+        (t) =>
+          t.subjectId === selectedSubject &&
+          (hasFullAccess || FREE_DEMO_CHAPTER_IDS.has(t.chapterId))
+      ),
+    [allTopics, selectedSubject, hasFullAccess]
   );
 
   const phaseGuidance = useMemo(
@@ -117,6 +125,12 @@ export function RevisionPage() {
     const topic = subjectTopics.find((t) => t.id === selectedTopicId) || subjectTopics[0];
     if (!topic) return;
 
+    if (!hasFullAccess && items.length >= FREE_DEMO_LIMITS.maxRevisionTopics) {
+      setBannerMessage(
+        `Free Demo allows up to ${FREE_DEMO_LIMITS.maxRevisionTopics} revision topics. Upgrade to ${BUSINESS_CONFIG.subscription.formattedPrice} Premium (6 months) to schedule all 246 NEET topics.`
+      );
+      return;
+    }
     setEnrolling(true);
     setBannerMessage(null);
     try {
@@ -169,6 +183,23 @@ export function RevisionPage() {
           <strong className="text-[#C2410C] font-bold">{streak} day{streak === 1 ? "" : "s"}</strong>
         </div>
       </div>
+
+      {!hasFullAccess && (
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-orange-200 bg-[#FFF7ED] p-3.5 sm:flex-row sm:items-center sm:justify-between text-xs">
+          <span className="text-neutral-700">
+            <strong className="text-[#171717]">Free Demo Revision Engine:</strong> Up to{" "}
+            {FREE_DEMO_LIMITS.maxRevisionTopics} topics ({items.length}/
+            {FREE_DEMO_LIMITS.maxRevisionTopics}) from 8 demo chapters unlocked.
+          </span>
+          <Link
+            to="/app/upgrade"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#171717] px-3.5 py-2 font-bold text-white hover:bg-neutral-800"
+          >
+            <Crown className="h-3.5 w-3.5 text-[#FBBF24]" />
+            Unlock All 246 Topics ({BUSINESS_CONFIG.subscription.formattedPrice})
+          </Link>
+        </div>
+      )}
 
       {/* Top Metrics */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

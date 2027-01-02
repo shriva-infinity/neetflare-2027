@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertCircle,
   BookmarkPlus,
   CheckCircle2,
   Clock,
+  Crown,
+  Lock,
   FileCheck2,
   Flag,
   Play,
@@ -12,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { DEFAULT_NEET_2027_PROFILE, type NeetSubjectId } from "@/config/examProfile";
+import { BUSINESS_CONFIG, FREE_DEMO_CHAPTER_IDS, FREE_DEMO_LIMITS } from "@/config/businessConfig";
 import type { NeetQuestion, QuestionDifficulty } from "@/data/questionBankData";
 import { subscribeToGlobalQuestionBank } from "@/services/questionBankService";
 import {
@@ -55,7 +59,8 @@ function formatTimer(totalSeconds: number): string {
 }
 
 export function MockTestsPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, effectiveSubscriptionStatus, isAdmin } = useAuth();
+  const hasFullAccess = isAdmin || effectiveSubscriptionStatus === "active";
   const [bank, setBank] = useState<NeetQuestion[]>([]);
   const [history, setHistory] = useState<StoredTestAttempt[]>([]);
 
@@ -99,9 +104,14 @@ export function MockTestsPage() {
     };
   }, [firebaseUser]);
 
+  const accessibleBank = useMemo(() => {
+    if (hasFullAccess) return bank;
+    return bank.filter((q) => FREE_DEMO_CHAPTER_IDS.has(q.chapterId));
+  }, [bank, hasFullAccess]);
+
   const availableChapters = useMemo(() => {
     const map = new Map<string, { title: string; subjectId: NeetSubjectId; count: number }>();
-    for (const q of bank) {
+    for (const q of accessibleBank) {
       const prev = map.get(q.chapterId);
       map.set(q.chapterId, {
         title: q.chapterTitle,
@@ -110,7 +120,7 @@ export function MockTestsPage() {
       });
     }
     return Array.from(map.entries());
-  }, [bank]);
+  }, [accessibleBank]);
 
   const customSubjectChapters = useMemo(() => {
     return availableChapters.filter(
@@ -196,24 +206,35 @@ export function MockTestsPage() {
     let title = "NEET 2027 Full-Length Mock Test";
     let minutes = 20;
 
+    if (!hasFullAccess && (mode === "subject_wise" || mode === "custom")) {
+      return;
+    }
+
     if (mode === "full_length") {
       const subjectOrder: NeetSubjectId[] = ["physics", "chemistry", "botany", "zoology"];
-      pool = subjectOrder.flatMap((subj) =>
-        shuffleArray(bank.filter((q) => q.subjectId === subj)).slice(0, 45)
-      );
-      title = `NEET 2027 NTA Full-Length Mock (${pool.length} Qs · 720 Marks)`;
-      minutes = pool.length >= 180 ? 180 : Math.max(15, pool.length);
+      if (!hasFullAccess) {
+        pool = shuffleArray(accessibleBank).slice(0, FREE_DEMO_LIMITS.demoFullMockQuestions);
+        title = `NEET 2027 Demo Mini-Mock (${pool.length} Qs · 10% Preview)`;
+        minutes = Math.max(10, pool.length);
+      } else {
+        pool = subjectOrder.flatMap((subj) =>
+          shuffleArray(bank.filter((q) => q.subjectId === subj)).slice(0, 45)
+        );
+        title = `NEET 2027 NTA Full-Length Mock (${pool.length} Qs · 720 Marks)`;
+        minutes = pool.length >= 180 ? 180 : Math.max(15, pool.length);
+      }
     } else if (mode === "subject_wise") {
       pool = shuffleArray(bank.filter((q) => q.subjectId === selectedSubject)).slice(0, 45);
       title = `${selectedSubject.toUpperCase()} NTA Subject Test (${pool.length} Qs)`;
       minutes = Math.max(15, pool.length);
     } else if (mode === "chapter_wise") {
       const targetChapter = selectedChapterId || availableChapters[0]?.[0] || "";
-      pool = shuffleArray(bank.filter((q) => q.chapterId === targetChapter));
+      const chPool = shuffleArray(accessibleBank.filter((q) => q.chapterId === targetChapter));
+      pool = hasFullAccess ? chPool : chPool.slice(0, FREE_DEMO_LIMITS.demoChapterMockQuestions);
       const chTitle =
         availableChapters.find(([id]) => id === targetChapter)?.[1].title || "Chapter";
-      title = `Chapter Test: ${chTitle} (${pool.length} Qs)`;
-      minutes = Math.max(10, Math.round(pool.length * 1.5));
+      title = `Chapter Test${!hasFullAccess ? " (Demo)" : ""}: ${chTitle} (${pool.length} Qs)`;
+      minutes = Math.max(8, Math.round(pool.length * 1.5));
     } else {
       pool = shuffleArray(buildCustomPool());
       const subjLabel = customSubject === "all" ? "All Subjects" : customSubject.toUpperCase();
@@ -691,18 +712,68 @@ export function MockTestsPage() {
 
           {mode === "full_length" && (
             <div className="rounded-xl border border-[#F97316]/30 bg-[#FFF7ED] px-4 py-3 text-xs text-neutral-700">
-              <p className="font-semibold text-[#171717]">
-                NTA Latest NEET UG Pattern: 180 Compulsory MCQs · 720 Marks · 180 Minutes
-              </p>
-              <p className="mt-1 text-neutral-600">
-                Draws 45 Physics + 45 Chemistry + 45 Botany + 45 Zoology randomly shuffled from all{" "}
-                {availableChapters.length} chapters ({bank.length} verified MCQs including Statement
-                I/II, Assertion-Reason &amp; Match List-I/II).
-              </p>
+              {hasFullAccess ? (
+                <>
+                  <p className="font-semibold text-[#171717]">
+                    NTA Latest NEET UG Pattern: 180 Compulsory MCQs · 720 Marks · 180 Minutes
+                  </p>
+                  <p className="mt-1 text-neutral-600">
+                    Draws 45 Physics + 45 Chemistry + 45 Botany + 45 Zoology randomly shuffled from
+                    all {availableChapters.length} chapters ({bank.length} verified MCQs including
+                    Statement I/II, Assertion-Reason &amp; Match List-I/II).
+                  </p>
+                </>
+              ) : (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="font-semibold text-[#171717]">
+                      Free Demo Mini-Mock: {FREE_DEMO_LIMITS.demoFullMockQuestions} MCQs (10%
+                      Preview) · 18 Minutes
+                    </p>
+                    <p className="mt-0.5 text-neutral-600">
+                      Upgrade to {BUSINESS_CONFIG.subscription.formattedPrice} (6 months) to unlock
+                      the full 180-question, 720-mark NTA Full-Length Mock Test across all 82
+                      chapters.
+                    </p>
+                  </div>
+                  <Link
+                    to="/app/upgrade"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#171717] px-3.5 py-2 text-xs font-bold text-white hover:bg-neutral-800"
+                  >
+                    <Crown className="h-3.5 w-3.5 text-[#FBBF24]" />
+                    Unlock 180-Q Mock
+                  </Link>
+                </div>
+              )}
             </div>
           )}
 
-          {mode === "subject_wise" && (
+          {!hasFullAccess && (mode === "subject_wise" || mode === "custom") && (
+            <div className="rounded-2xl border border-orange-200 bg-[#FFF7ED] p-5 text-center space-y-3">
+              <Lock className="mx-auto h-6 w-6 text-[#F97316]" />
+              <div>
+                <p className="font-display text-sm font-bold text-[#171717]">
+                  {mode === "subject_wise"
+                    ? "45-Question Subject-Wise NTA Tests are a Premium Feature"
+                    : "Custom Multi-Chapter Mock Builder is a Premium Feature"}
+                </p>
+                <p className="mt-1 text-xs text-neutral-600 max-w-md mx-auto">
+                  Free Demo includes the 18-Q Mini-Mock and 8 Demo Chapter Tests (~10%). Upgrade for{" "}
+                  <strong>{BUSINESS_CONFIG.subscription.formattedPrice} (6 months)</strong> to
+                  unlock unlimited Subject-Wise, Full-Length (180 Qs), and Custom Chapter Mocks.
+                </p>
+              </div>
+              <Link
+                to="/app/upgrade"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#171717] px-4 py-2.5 text-xs font-bold text-white hover:bg-neutral-800"
+              >
+                <Crown className="h-3.5 w-3.5 text-[#FBBF24]" />
+                Upgrade to Premium ({BUSINESS_CONFIG.subscription.formattedPrice})
+              </Link>
+            </div>
+          )}
+
+          {hasFullAccess && mode === "subject_wise" && (
             <select
               value={selectedSubject}
               onChange={(e) => setSelectedSubject(e.target.value as NeetSubjectId)}
@@ -730,7 +801,7 @@ export function MockTestsPage() {
             </select>
           )}
 
-          {mode === "custom" && (
+          {hasFullAccess && mode === "custom" && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 <select
@@ -843,7 +914,7 @@ export function MockTestsPage() {
               <AlertCircle className="h-4 w-4 text-[#F97316]" />
               Timer auto-submits when time reaches 00:00.
             </p>
-            <Button type="button" variant="flame" onClick={startTest} disabled={bank.length === 0}>
+            <Button type="button" variant="flame" onClick={startTest} disabled={bank.length === 0 || (!hasFullAccess && (mode === "subject_wise" || mode === "custom"))}>
               <Play className="h-4 w-4" />
               Start Timed Test
             </Button>

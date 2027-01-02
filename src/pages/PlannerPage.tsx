@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import {
   CalendarDays,
+  Crown,
   CheckCircle2,
   Circle,
   Clock,
@@ -13,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { DEFAULT_NEET_2027_PROFILE, type NeetSubjectId } from "@/config/examProfile";
+import { BUSINESS_CONFIG, FREE_DEMO_CHAPTER_IDS, FREE_DEMO_LIMITS } from "@/config/businessConfig";
 import { NEET_2027_SYLLABUS_BASELINE } from "@/data/neetSyllabus";
 import {
   formatISTDateKeyReadable,
@@ -55,7 +58,8 @@ import { cn } from "@/lib/utils";
 type TaskFilterTab = "today" | "tomorrow" | "upcoming" | "overdue" | "completed";
 
 export function PlannerPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, effectiveSubscriptionStatus, isAdmin } = useAuth();
+  const hasFullAccess = isAdmin || effectiveSubscriptionStatus === "active";
   const todayIST = getTodayISTKey();
   const tomorrowIST = getTomorrowISTKey();
 
@@ -97,10 +101,11 @@ export function PlannerPage() {
 
   // Dynamic chapters & topics for selected subject
   const subjectChapters = useMemo(() => {
-    return NEET_2027_SYLLABUS_BASELINE.units
+    const all = NEET_2027_SYLLABUS_BASELINE.units
       .filter((u) => u.subjectId === subjectId)
       .flatMap((u) => u.chapters);
-  }, [subjectId]);
+    return hasFullAccess ? all : all.filter((c) => FREE_DEMO_CHAPTER_IDS.has(c.id));
+  }, [subjectId, hasFullAccess]);
 
   const chapterTopics = useMemo(() => {
     const ch = subjectChapters.find((c) => c.id === chapterId);
@@ -143,6 +148,12 @@ export function PlannerPage() {
   async function handleTaskSubmit(e: FormEvent) {
     e.preventDefault();
     if (!firebaseUser) return;
+    if (!hasFullAccess && !editingTaskId && tasks.length >= FREE_DEMO_LIMITS.maxPlannerTasks) {
+      setTaskError(
+        `Free Demo allows up to ${FREE_DEMO_LIMITS.maxPlannerTasks} study tasks. Upgrade to ${BUSINESS_CONFIG.subscription.formattedPrice} Premium (6 months) for unlimited daily, weekly & monthly planning across all 82 chapters.`
+      );
+      return;
+    }
     setTaskError(null);
     setTaskSaving(true);
     try {
@@ -203,6 +214,12 @@ export function PlannerPage() {
   async function handleGoalSubmit(e: FormEvent) {
     e.preventDefault();
     if (!firebaseUser || !goalTitle.trim()) return;
+    if (!hasFullAccess && goals.length >= FREE_DEMO_LIMITS.maxPlannerGoals) {
+      setTaskError(
+        `Free Demo allows ${FREE_DEMO_LIMITS.maxPlannerGoals} study goal. Upgrade to ${BUSINESS_CONFIG.subscription.formattedPrice} Premium for unlimited weekly & monthly goals.`
+      );
+      return;
+    }
     setGoalSaving(true);
     try {
       const range =
@@ -287,6 +304,23 @@ export function PlannerPage() {
 
   return (
     <div className="space-y-6">
+      {!hasFullAccess && (
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-orange-200 bg-[#FFF7ED] p-3.5 sm:flex-row sm:items-center sm:justify-between text-xs">
+          <span className="text-neutral-700">
+            <strong className="text-[#171717]">Free Demo Planner:</strong> Up to{" "}
+            {FREE_DEMO_LIMITS.maxPlannerTasks} tasks ({tasks.length}/{FREE_DEMO_LIMITS.maxPlannerTasks}),{" "}
+            {FREE_DEMO_LIMITS.maxPlannerGoals} goal, and 8 demo chapters unlocked.
+          </span>
+          <Link
+            to="/app/upgrade"
+            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#171717] px-3.5 py-2 font-bold text-white hover:bg-neutral-800"
+          >
+            <Crown className="h-3.5 w-3.5 text-[#FBBF24]" />
+            Unlock Unlimited ({BUSINESS_CONFIG.subscription.formattedPrice})
+          </Link>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
