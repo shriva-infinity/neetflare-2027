@@ -35,6 +35,15 @@ import { cn, formatISTDate } from "@/lib/utils";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 
+function shuffleArray<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 function formatTimer(totalSeconds: number): string {
   const hrs = Math.floor(totalSeconds / 3600);
   const mins = Math.floor((totalSeconds % 3600) / 60);
@@ -54,8 +63,11 @@ export function MockTestsPage() {
   const [mode, setMode] = useState<MockTestMode>("full_length");
   const [selectedSubject, setSelectedSubject] = useState<NeetSubjectId>("physics");
   const [selectedChapterId, setSelectedChapterId] = useState<string>("");
+  const [customSubject, setCustomSubject] = useState<NeetSubjectId | "all">("all");
+  const [customChapterIds, setCustomChapterIds] = useState<string[]>([]);
+  const [customQuestionsPerChapter, setCustomQuestionsPerChapter] = useState<number>(10);
   const [customDifficulty, setCustomDifficulty] = useState<QuestionDifficulty | "all">("all");
-  const [customMinutes, setCustomMinutes] = useState<number>(20);
+  const [customMinutes, setCustomMinutes] = useState<number>(30);
 
   // Active exam session state
   const [sessionQuestions, setSessionQuestions] = useState<NeetQuestion[] | null>(null);
@@ -88,12 +100,44 @@ export function MockTestsPage() {
   }, [firebaseUser]);
 
   const availableChapters = useMemo(() => {
-    const map = new Map<string, { title: string; subjectId: NeetSubjectId }>();
+    const map = new Map<string, { title: string; subjectId: NeetSubjectId; count: number }>();
     for (const q of bank) {
-      map.set(q.chapterId, { title: q.chapterTitle, subjectId: q.subjectId });
+      const prev = map.get(q.chapterId);
+      map.set(q.chapterId, {
+        title: q.chapterTitle,
+        subjectId: q.subjectId,
+        count: (prev?.count ?? 0) + 1,
+      });
     }
     return Array.from(map.entries());
   }, [bank]);
+
+  const customSubjectChapters = useMemo(() => {
+    return availableChapters.filter(
+      ([, meta]) => customSubject === "all" || meta.subjectId === customSubject
+    );
+  }, [availableChapters, customSubject]);
+
+  const buildCustomPool = useCallback(() => {
+    const selectedSet = new Set(customChapterIds);
+    const byChapter = new Map<string, NeetQuestion[]>();
+    for (const q of bank) {
+      if (customSubject !== "all" && q.subjectId !== customSubject) continue;
+      if (selectedSet.size > 0 && !selectedSet.has(q.chapterId)) continue;
+      if (customDifficulty !== "all" && q.difficulty !== customDifficulty) continue;
+      const arr = byChapter.get(q.chapterId) || [];
+      arr.push(q);
+      byChapter.set(q.chapterId, arr);
+    }
+    const result: NeetQuestion[] = [];
+    for (const [, qs] of byChapter) {
+      const limit = customQuestionsPerChapter === 0 ? qs.length : customQuestionsPerChapter;
+      result.push(...qs.slice(0, limit));
+    }
+    return result;
+  }, [bank, customSubject, customChapterIds, customDifficulty, customQuestionsPerChapter]);
+
+  const customPreviewCount = useMemo(() => buildCustomPool().length, [buildCustomPool]);
 
   const handleSubmitTest = useCallback(
     async (forcedByTimer = false) => {
@@ -153,25 +197,28 @@ export function MockTestsPage() {
     let minutes = 20;
 
     if (mode === "full_length") {
-      pool = [...bank];
-      title = `NEET 2027 Full Mock (${pool.length} Qs)`;
-      minutes = Math.max(15, pool.length); // ~1 min/Q matching NEET 180 Qs / 180 mins ratio
+      const subjectOrder: NeetSubjectId[] = ["physics", "chemistry", "botany", "zoology"];
+      pool = subjectOrder.flatMap((subj) =>
+        shuffleArray(bank.filter((q) => q.subjectId === subj)).slice(0, 45)
+      );
+      title = `NEET 2027 NTA Full-Length Mock (${pool.length} Qs · 720 Marks)`;
+      minutes = pool.length >= 180 ? 180 : Math.max(15, pool.length);
     } else if (mode === "subject_wise") {
-      pool = bank.filter((q) => q.subjectId === selectedSubject);
-      title = `${selectedSubject.toUpperCase()} Subject Test`;
-      minutes = Math.max(8, pool.length * 2);
+      pool = shuffleArray(bank.filter((q) => q.subjectId === selectedSubject)).slice(0, 45);
+      title = `${selectedSubject.toUpperCase()} NTA Subject Test (${pool.length} Qs)`;
+      minutes = Math.max(15, pool.length);
     } else if (mode === "chapter_wise") {
       const targetChapter = selectedChapterId || availableChapters[0]?.[0] || "";
-      pool = bank.filter((q) => q.chapterId === targetChapter);
+      pool = shuffleArray(bank.filter((q) => q.chapterId === targetChapter));
       const chTitle =
         availableChapters.find(([id]) => id === targetChapter)?.[1].title || "Chapter";
-      title = `Chapter Test: ${chTitle}`;
-      minutes = Math.max(5, pool.length * 2);
+      title = `Chapter Test: ${chTitle} (${pool.length} Qs)`;
+      minutes = Math.max(10, Math.round(pool.length * 1.5));
     } else {
-      pool = bank.filter(
-        (q) => customDifficulty === "all" || q.difficulty === customDifficulty
-      );
-      title = `Custom NEET Practice Test (${customDifficulty})`;
+      pool = shuffleArray(buildCustomPool());
+      const subjLabel = customSubject === "all" ? "All Subjects" : customSubject.toUpperCase();
+      const chLabel = customChapterIds.length > 0 ? `${customChapterIds.length} ch` : "All ch";
+      title = `Custom Test · ${subjLabel} (${chLabel}, ${pool.length} Qs)`;
       minutes = Math.max(5, customMinutes);
     }
 
@@ -252,7 +299,7 @@ export function MockTestsPage() {
                 <Badge variant="subtle">+4 / -1 / 0</Badge>
               </div>
               <p className="text-xs text-neutral-500 pt-1">{q.chapterTitle}</p>
-              <CardTitle className="text-base leading-relaxed pt-1">{q.questionText}</CardTitle>
+              <CardTitle className="text-base leading-relaxed pt-1 whitespace-pre-line">{q.questionText}</CardTitle>
             </CardHeader>
 
             <CardContent className="space-y-4">
@@ -642,6 +689,19 @@ export function MockTestsPage() {
             ))}
           </div>
 
+          {mode === "full_length" && (
+            <div className="rounded-xl border border-[#F97316]/30 bg-[#FFF7ED] px-4 py-3 text-xs text-neutral-700">
+              <p className="font-semibold text-[#171717]">
+                NTA Latest NEET UG Pattern: 180 Compulsory MCQs · 720 Marks · 180 Minutes
+              </p>
+              <p className="mt-1 text-neutral-600">
+                Draws 45 Physics + 45 Chemistry + 45 Botany + 45 Zoology randomly shuffled from all{" "}
+                {availableChapters.length} chapters ({bank.length} verified MCQs including Statement
+                I/II, Assertion-Reason &amp; Match List-I/II).
+              </p>
+            </div>
+          )}
+
           {mode === "subject_wise" && (
             <select
               value={selectedSubject}
@@ -664,36 +724,116 @@ export function MockTestsPage() {
             >
               {availableChapters.map(([id, meta]) => (
                 <option key={id} value={id}>
-                  {meta.title} ({meta.subjectId})
+                  {meta.title} ({meta.subjectId} · {meta.count} Qs)
                 </option>
               ))}
             </select>
           )}
 
           {mode === "custom" && (
-            <div className="flex flex-wrap gap-3">
-              <select
-                value={customDifficulty}
-                onChange={(e) =>
-                  setCustomDifficulty(e.target.value as QuestionDifficulty | "all")
-                }
-                className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm"
-              >
-                <option value="all">All Difficulties</option>
-                <option value="easy">Easy</option>
-                <option value="moderate">Moderate</option>
-                <option value="tough">Tough</option>
-              </select>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-neutral-600">Minutes:</span>
-                <input
-                  type="number"
-                  min={5}
-                  max={180}
-                  value={customMinutes}
-                  onChange={(e) => setCustomMinutes(Number(e.target.value))}
-                  className="h-11 w-24 rounded-xl border border-neutral-200 bg-white px-3 text-sm"
-                />
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  value={customSubject}
+                  onChange={(e) => {
+                    setCustomSubject(e.target.value as NeetSubjectId | "all");
+                    setCustomChapterIds([]);
+                  }}
+                  className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm"
+                >
+                  <option value="all">All 4 Subjects ({availableChapters.length} Chapters)</option>
+                  {DEFAULT_NEET_2027_PROFILE.subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={customQuestionsPerChapter}
+                  onChange={(e) => setCustomQuestionsPerChapter(Number(e.target.value))}
+                  className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm"
+                >
+                  <option value={3}>3 Qs / Chapter</option>
+                  <option value={5}>5 Qs / Chapter</option>
+                  <option value={10}>10 Qs / Chapter (NTA Standard)</option>
+                  <option value={15}>Up to 15 Qs / Chapter</option>
+                  <option value={0}>All Available / Chapter</option>
+                </select>
+
+                <select
+                  value={customDifficulty}
+                  onChange={(e) =>
+                    setCustomDifficulty(e.target.value as QuestionDifficulty | "all")
+                  }
+                  className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm"
+                >
+                  <option value="all">All Difficulties</option>
+                  <option value="easy">Easy</option>
+                  <option value="moderate">Moderate</option>
+                  <option value="tough">Tough</option>
+                </select>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-neutral-600">Minutes:</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={180}
+                    value={customMinutes}
+                    onChange={(e) => setCustomMinutes(Number(e.target.value))}
+                    className="h-11 w-24 rounded-xl border border-neutral-200 bg-white px-3 text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* Multi-chapter selector */}
+              <div className="rounded-xl border border-neutral-200 bg-[#FAFAFA] p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#171717]">
+                    Select Chapters ({customChapterIds.length === 0 ? `All ${customSubjectChapters.length}` : `${customChapterIds.length} selected`}) ·{" "}
+                    <span className="text-[#F97316]">{customPreviewCount} matching Qs</span>
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCustomChapterIds(customSubjectChapters.map(([id]) => id))}
+                      className="text-[11px] font-semibold text-[#F97316] hover:underline"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomChapterIds([])}
+                      className="text-[11px] font-semibold text-neutral-500 hover:underline"
+                    >
+                      Reset (All)
+                    </button>
+                  </div>
+                </div>
+                <div className="max-h-44 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
+                  {customSubjectChapters.map(([id, meta]) => {
+                    const active = customChapterIds.includes(id);
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() =>
+                          setCustomChapterIds((prev) =>
+                            prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
+                          )
+                        }
+                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                          active
+                            ? "border-[#171717] bg-[#171717] text-white"
+                            : "border-neutral-200 bg-white text-neutral-700 hover:border-neutral-400"
+                        }`}
+                      >
+                        {meta.title} ({meta.count})
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}

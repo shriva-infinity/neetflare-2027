@@ -57,6 +57,11 @@ export function QuestionsPage() {
   const [difficultyFilter, setDifficultyFilter] = useState<QuestionDifficulty | "all">("all");
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
   const [onlyIncorrect, setOnlyIncorrect] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(30);
+
+  useEffect(() => {
+    setVisibleCount(30);
+  }, [subjectFilter, chapterFilter, difficultyFilter, onlyBookmarked, onlyIncorrect, sectionTab]);
 
   useEffect(() => {
     const u1 = subscribeToGlobalQuestionBank(setQuestions);
@@ -175,7 +180,7 @@ export function QuestionsPage() {
             )}
           >
             <Layers className="h-4 w-4" />
-            PYQ Topic Mapping
+            PYQ Topic Mapping ({VERIFIED_PYQ_TOPIC_MAPPINGS.length})
           </button>
         </div>
       </div>
@@ -207,7 +212,7 @@ export function QuestionsPage() {
                   onChange={(e) => setChapterFilter(e.target.value)}
                   className="h-10 rounded-xl border border-neutral-200 bg-white px-3 text-xs font-semibold text-[#171717]"
                 >
-                  <option value="all">All Chapters</option>
+                  <option value="all">All Chapters ({availableChapters.length})</option>
                   {availableChapters.map(([id, title]) => (
                     <option key={id} value={id}>
                       {title}
@@ -281,7 +286,14 @@ export function QuestionsPage() {
           </Card>
         ) : (
           <div className="space-y-4">
-            {filteredQuestions.map((q) => {
+            <div className="flex items-center justify-between text-xs text-neutral-500 px-1">
+              <span>
+                Showing <strong className="text-[#171717]">{Math.min(visibleCount, filteredQuestions.length)}</strong> of{" "}
+                <strong className="text-[#171717]">{filteredQuestions.length}</strong> matching questions
+              </span>
+              <span>{availableChapters.length} chapters available</span>
+            </div>
+            {filteredQuestions.slice(0, visibleCount).map((q) => {
               const savedState = states[q.id];
               const selectedIdx = localSelections[q.id];
               const isAnswered = selectedIdx !== undefined;
@@ -343,7 +355,7 @@ export function QuestionsPage() {
                     <p className="text-[11px] text-neutral-500 pt-1">
                       {q.chapterTitle} · {q.topicTitle}
                     </p>
-                    <CardTitle className="text-base leading-relaxed pt-1">
+                    <CardTitle className="text-base leading-relaxed pt-1 whitespace-pre-line">
                       {q.questionText}
                     </CardTitle>
                   </CardHeader>
@@ -435,6 +447,17 @@ export function QuestionsPage() {
                 </Card>
               );
             })}
+            {visibleCount < filteredQuestions.length && (
+              <div className="flex justify-center pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setVisibleCount((prev) => prev + 30)}
+                >
+                  Load 30 More Questions ({filteredQuestions.length - visibleCount} remaining)
+                </Button>
+              </div>
+            )}
           </div>
         )
       ) : (
