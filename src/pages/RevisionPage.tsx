@@ -151,7 +151,7 @@ export function RevisionPage() {
   const visibleItems = buckets[activeTab];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-w-full overflow-x-hidden">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -201,7 +201,7 @@ export function RevisionPage() {
       </div>
 
       {/* Enroll Topic Form */}
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader className="pb-3">
           <CardTitle className="text-base">Generate Spaced Revision Schedule for a Topic</CardTitle>
           <CardDescription>
@@ -209,49 +209,59 @@ export function RevisionPage() {
             your recall feedback. Duplicate topics are automatically blocked.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={(e) => void handleEnroll(e)} className="grid gap-3 sm:grid-cols-12">
-            <select
-              value={selectedSubject}
-              onChange={(e) => {
-                setSelectedSubject(e.target.value as NeetSubjectId);
-                setSelectedTopicId("");
-              }}
-              className="sm:col-span-3 h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#171717]"
-            >
-              {DEFAULT_NEET_2027_PROFILE.subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+        <CardContent className="min-w-0">
+          <form
+            onSubmit={(e) => void handleEnroll(e)}
+            className="flex flex-col gap-2.5 sm:grid sm:grid-cols-12 min-w-0"
+          >
+            <div className="grid grid-cols-2 gap-2.5 sm:contents">
+              <select
+                value={selectedSubject}
+                onChange={(e) => {
+                  setSelectedSubject(e.target.value as NeetSubjectId);
+                  setSelectedTopicId("");
+                }}
+                aria-label="Select subject"
+                className="w-full min-w-0 max-w-full truncate sm:col-span-3 h-10 rounded-xl border border-neutral-200 bg-white px-2.5 text-xs sm:text-sm text-[#171717]"
+              >
+                {DEFAULT_NEET_2027_PROFILE.subjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
 
-            <select
-              value={selectedTopicId || subjectTopics[0]?.id || ""}
-              onChange={(e) => setSelectedTopicId(e.target.value)}
-              className="sm:col-span-5 h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#171717]"
-            >
-              {subjectTopics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
-            </select>
+              <input
+                type="date"
+                value={startDateIST}
+                onChange={(e) => setStartDateIST(e.target.value)}
+                aria-label="Start date"
+                className="w-full min-w-0 max-w-full sm:col-span-2 sm:order-3 h-10 rounded-xl border border-neutral-200 bg-white px-2.5 text-xs sm:text-sm text-[#171717]"
+              />
+            </div>
 
-            <input
-              type="date"
-              value={startDateIST}
-              onChange={(e) => setStartDateIST(e.target.value)}
-              className="sm:col-span-2 h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-[#171717]"
-            />
+            <div className="w-full min-w-0 overflow-hidden sm:col-span-5 sm:order-2">
+              <select
+                value={selectedTopicId || subjectTopics[0]?.id || ""}
+                onChange={(e) => setSelectedTopicId(e.target.value)}
+                aria-label="Select topic"
+                className="w-full min-w-0 max-w-full truncate h-10 rounded-xl border border-neutral-200 bg-white px-2.5 text-xs sm:text-sm text-[#171717]"
+              >
+                {subjectTopics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.title.length > 44 ? `${t.title.slice(0, 43)}…` : t.title}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <Button
               type="submit"
               variant="flame"
-              className="sm:col-span-2 h-11"
+              className="w-full sm:col-span-2 sm:order-4 h-10"
               disabled={enrolling}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 shrink-0" />
               Schedule
             </Button>
           </form>
@@ -347,7 +357,7 @@ export function RevisionPage() {
                             </Badge>
                           )}
                         </div>
-                        <h3 className="mt-2 font-display text-sm font-bold text-[#171717]">
+                        <h3 className="mt-2 font-display text-sm font-bold text-[#171717] break-words">
                           {item.topicTitle}
                         </h3>
                         <p className="mt-0.5 text-xs text-neutral-500">
