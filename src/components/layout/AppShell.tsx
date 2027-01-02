@@ -201,7 +201,7 @@ export function AppShell() {
           </nav>
 
           <div className="p-3 border-t border-neutral-100 space-y-2.5">
-            {effectiveSubscriptionStatus !== "active" && (
+            {effectiveSubscriptionStatus !== "active" && !isAdmin && (
               <Link
                 to="/app/upgrade"
                 className="block rounded-2xl bg-[#171717] p-4 text-white transition-transform hover:scale-[1.01]"
@@ -349,14 +349,16 @@ export function AppShell() {
                 </button>
               )}
 
-              <NavLink
-                to="/app/upgrade"
-                onClick={() => setMobileMenuOpen(false)}
-                className="mt-3 flex items-center gap-3 rounded-xl bg-[#171717] px-3.5 py-3 text-sm font-semibold text-white"
-              >
-                <Crown className="h-4 w-4 text-[#FBBF24]" />
-                <span>Upgrade to Premium ({BUSINESS_CONFIG.subscription.formattedPrice})</span>
-              </NavLink>
+              {effectiveSubscriptionStatus !== "active" && !isAdmin && (
+                <NavLink
+                  to="/app/upgrade"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="mt-3 flex items-center gap-3 rounded-xl bg-[#171717] px-3.5 py-3 text-sm font-semibold text-white"
+                >
+                  <Crown className="h-4 w-4 text-[#FBBF24]" />
+                  <span>Upgrade to Premium ({BUSINESS_CONFIG.subscription.formattedPrice})</span>
+                </NavLink>
+              )}
             </nav>
 
             <div className="border-t border-neutral-100 p-3">
