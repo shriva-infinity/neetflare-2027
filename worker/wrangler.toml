@@ -2,10 +2,6 @@ name = "neetflare-2027-api"
 main = "src/index.ts"
 compatibility_date = "2025-01-01"
 
-# IMPORTANT: Never put secrets in wrangler.toml!
-# Set these via Cloudflare Dashboard (Workers & Pages -> neetflare-2027-api -> Settings -> Variables and Secrets):
-#   GEMINI_API_KEY         (Secret)
-#   FIREBASE_PROJECT_ID    (Text variable)
-#   FIREBASE_CLIENT_EMAIL  (Secret)
-#   FIREBASE_PRIVATE_KEY   (Secret)
-#   ALLOWED_ORIGIN         (Text variable, e.g. https://neetflare-2027.pages.dev)
+[vars]
+FIREBASE_PROJECT_ID = "neetflare-2027"
+ALLOWED_ORIGIN = "https://neetflare-2027.midnightrahasya4.workers.dev"
